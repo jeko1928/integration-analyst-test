@@ -1,0 +1,520 @@
+openapi: 3.1.0
+info:
+  title: PT. XYZ Loan Application API
+  version: 1.0.0
+  description: |
+    Proposed REST API untuk platform pengajuan pinjaman mobile.
+    Field Core Banking dan Authentication merupakan asumsi sampai dikonfirmasi.
+servers:
+  - url: https://api.example.test
+    description: Placeholder environment; replace before deployment
+tags:
+  - name: Loan Applications
+  - name: Core Banking Disbursements
+paths:
+  /api/v1/loans/applications:
+    post:
+      tags: [Loan Applications]
+      operationId: submitLoanApplication
+      summary: Submit a loan application
+      description: Memvalidasi dan membuat pengajuan pinjaman.
+      security:
+        - BearerJWT: []
+      parameters:
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanApplicationRequest'
+            examples:
+              valid:
+                value:
+                  customer_id: CUST-10001
+                  loan_amount: 25000000
+                  tenor_months: 12
+                  destination_account: "1234567890"
+                  purpose: WORKING_CAPITAL
+                  channel_reference: MOBILE-REF-001
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplicationResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      application_id: LA-20261211-0001
+                      status: SUBMITTED
+                      customer_id: CUST-10001
+                      loan_amount: 25000000
+                      tenor_months: 12
+                      destination_account: "1234567890"
+                      created_at: "2026-12-11T10:00:00+07:00"
+        '202':
+          description: Application accepted and reconciliation or asynchronous assessment is pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplicationResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '504': { $ref: '#/components/responses/Timeout' }
+    get:
+      tags: [Loan Applications]
+      operationId: listLoanApplications
+      summary: Get a paginated loan application list
+      security:
+        - BearerJWT: []
+      parameters:
+        - $ref: '#/components/parameters/TraceId'
+        - name: page
+          in: query
+          description: Page number starting at 1
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: size
+          in: query
+          description: Number of records per page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+        - name: created_from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: created_to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Paginated application list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplicationListResponse'
+              example:
+                success: true
+                data:
+                  - application_id: LA-20261211-0001
+                    status: SUBMITTED
+                    customer_id: CUST-10001
+                    loan_amount: 25000000
+                    tenor_months: 12
+                    destination_account: "1234567890"
+                    created_at: "2026-12-11T10:00:00+07:00"
+                pagination:
+                  page: 1
+                  size: 20
+                  total_items: 1
+                  total_pages: 1
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/loans/applications/{application_id}:
+    get:
+      tags: [Loan Applications]
+      operationId: getLoanApplication
+      summary: Get loan application detail
+      security:
+        - BearerJWT: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/TraceId'
+      responses:
+        '200':
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplicationResponse'
+              example:
+                success: true
+                data:
+                  application_id: LA-20261211-0001
+                  status: APPROVED
+                  customer_id: CUST-10001
+                  loan_amount: 25000000
+                  tenor_months: 12
+                  destination_account: "1234567890"
+                  created_at: "2026-12-11T10:00:00+07:00"
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/loans/applications/{application_id}/approval:
+    post:
+      tags: [Loan Applications]
+      operationId: submitLoanApproval
+      summary: Submit a loan approval decision
+      security:
+        - BearerJWT: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanApprovalRequest'
+            examples:
+              approved:
+                value:
+                  decision: APPROVED
+                  approved_amount: 25000000
+                  approved_tenor_months: 12
+                  reason: Credit assessment passed
+                  approved_at: "2026-12-11T10:30:00+07:00"
+      responses:
+        '200':
+          description: Approval decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+              example:
+                success: true
+                data:
+                  application_id: LA-20261211-0001
+                  status: APPROVED
+                  decision: APPROVED
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/core-banking/disbursements:
+    post:
+      tags: [Core Banking Disbursements]
+      operationId: submitLoanDisbursement
+      summary: Submit disbursement to Core Banking
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisbursementRequest'
+            examples:
+              request:
+                value:
+                  application_id: LA-20261211-0001
+                  principal_amount: 25000000
+                  loan_period: 12
+                  destination_account: "1234567890"
+                  external_reference: LA-20261211-0001
+                  requested_at: "2026-12-11T10:35:00+07:00"
+      responses:
+        '201':
+          description: Disbursement accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisbursementResponse'
+              example:
+                success: true
+                data:
+                  transaction_id: CB-TXN-000001
+                  status: COMPLETED
+                  application_id: LA-20261211-0001
+        '202':
+          description: Disbursement is pending or Core Banking result is not yet known
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisbursementResponse'
+              example:
+                success: true
+                data:
+                  transaction_id: CB-TXN-PENDING-001
+                  status: PENDING
+                  application_id: LA-20261211-0001
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '504': { $ref: '#/components/responses/Timeout' }
+  /api/v1/core-banking/disbursements/{transaction_id}:
+    get:
+      tags: [Core Banking Disbursements]
+      operationId: getDisbursementStatus
+      summary: Get Core Banking disbursement status
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+        - $ref: '#/components/parameters/TraceId'
+      responses:
+        '200':
+          description: Transaction status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisbursementStatusResponse'
+              example:
+                success: true
+                data:
+                  transaction_id: CB-TXN-000001
+                  status: COMPLETED
+                  application_id: LA-20261211-0001
+                  processed_at: "2026-12-11T10:36:00+07:00"
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '504': { $ref: '#/components/responses/Timeout' }
+components:
+  parameters:
+    ApplicationId:
+      name: application_id
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 64 }
+    TransactionId:
+      name: transaction_id
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 64 }
+    TraceId:
+      name: X-Trace-ID
+      in: header
+      required: false
+      schema: { type: string, maxLength: 128 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID stabil untuk perlindungan duplikasi
+      schema: { type: string, format: uuid }
+  securitySchemes:
+    BearerJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Customer access token untuk operasi pada nama Customer
+    ServiceAuth:
+      type: oauth2
+      description: '[ASUMSI] Ganti dengan skema Authentication Core Banking yang dikonfirmasi.'
+      flows:
+        clientCredentials:
+          tokenUrl: https://identity.example.test/oauth/token
+          scopes:
+            disbursement.write: Submit disbursement
+            disbursement.read: Read disbursement status
+  schemas:
+    LoanApplicationRequest:
+      type: object
+      additionalProperties: false
+      required: [customer_id, loan_amount, tenor_months, destination_account]
+      properties:
+        customer_id: { type: string, minLength: 1, maxLength: 64 }
+        loan_amount: { type: integer, minimum: 1, maximum: 1000000000 }
+        tenor_months: { type: integer, minimum: 1, maximum: 60 }
+        destination_account: { type: string, minLength: 8, maxLength: 34 }
+        purpose: { type: string, enum: [WORKING_CAPITAL, CONSUMPTION, EDUCATION, OTHER] }
+        channel_reference: { type: string, maxLength: 128 }
+    ApplicationStatus:
+      type: string
+      enum: [SUBMITTED, APPROVED, REJECTED, DISBURSEMENT_PENDING, DISBURSED, DISBURSEMENT_FAILED]
+    LoanApplication:
+      type: object
+      required: [application_id, status, customer_id, loan_amount, tenor_months, destination_account, created_at]
+      properties:
+        application_id: { type: string }
+        status: { $ref: '#/components/schemas/ApplicationStatus' }
+        customer_id: { type: string }
+        loan_amount: { type: integer }
+        tenor_months: { type: integer }
+        destination_account: { type: string }
+        created_at: { type: string, format: date-time }
+    LoanApplicationResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: '#/components/schemas/LoanApplication' }
+    Pagination:
+      type: object
+      required: [page, size, total_items, total_pages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        size: { type: integer, minimum: 1 }
+        total_items: { type: integer, minimum: 0 }
+        total_pages: { type: integer, minimum: 0 }
+    LoanApplicationListResponse:
+      type: object
+      required: [success, data, pagination]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LoanApplication' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    LoanApprovalRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, approved_at]
+      description: Keputusan APPROVED memerlukan approved_amount dan approved_tenor_months. Keputusan REJECTED memerlukan reason.
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        approved_amount: { type: integer, minimum: 1 }
+        approved_tenor_months: { type: integer, minimum: 1, maximum: 60 }
+        reason: { type: string, maxLength: 255 }
+        approved_at: { type: string, format: date-time }
+      oneOf:
+        - required: [decision, approved_amount, approved_tenor_months, approved_at]
+          properties:
+            decision: { const: APPROVED }
+        - required: [decision, reason, approved_at]
+          properties:
+            decision: { const: REJECTED }
+    ApprovalResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [application_id, status, decision]
+          properties:
+            application_id: { type: string }
+            status: { $ref: '#/components/schemas/ApplicationStatus' }
+            decision: { type: string, enum: [APPROVED, REJECTED] }
+    DisbursementRequest:
+      type: object
+      additionalProperties: false
+      required: [application_id, principal_amount, loan_period, destination_account, external_reference, requested_at]
+      properties:
+        application_id: { type: string }
+        principal_amount: { type: integer, minimum: 1 }
+        loan_period: { type: integer, minimum: 1 }
+        destination_account: { type: string, minLength: 8, maxLength: 34 }
+        external_reference: { type: string, minLength: 1, maxLength: 64 }
+        requested_at: { type: string, format: date-time }
+    DisbursementStatus:
+      type: string
+      enum: [PENDING, PROCESSING, COMPLETED, FAILED]
+    DisbursementResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [transaction_id, status, application_id]
+          properties:
+            transaction_id: { type: string }
+            status: { $ref: '#/components/schemas/DisbursementStatus' }
+            application_id: { type: string }
+    DisbursementStatusResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [transaction_id, status, application_id]
+          properties:
+            transaction_id: { type: string }
+            status: { $ref: '#/components/schemas/DisbursementStatus' }
+            application_id: { type: string }
+            processed_at: { type: string, format: date-time }
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, const: false }
+        error:
+          type: object
+          required: [code, message, details, timestamp, trace_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            timestamp: { type: string, format: date-time }
+            trace_id: { type: string }
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Authenticated caller lacks authorization
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource was not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Duplicate or conflicting state
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Request is syntactically valid but business validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ServerError:
+      description: Unexpected internal failure
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    BadGateway:
+      description: Upstream provider returned an invalid response
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unavailable:
+      description: Service or dependency is temporarily unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Timeout:
+      description: Operation timed out and final status may be unknown
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

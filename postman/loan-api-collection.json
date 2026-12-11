@@ -1,0 +1,191 @@
+{
+  "info": {
+    "name": "PT. XYZ Loan API - Assessment",
+    "description": "Koleksi Postman dummy untuk proposed Loan Application API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://api.example.test" },
+    { "key": "access_token", "value": "dummy-access-token" },
+    { "key": "application_id", "value": "LA-20261211-0001" },
+    { "key": "transaction_id", "value": "CB-TXN-000001" }
+  ],
+  "item": [
+    {
+      "name": "Submit Loan Application",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "11111111-1111-4111-8111-111111111111" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-001" }
+        ],
+        "url": "{{base_url}}/api/v1/loans/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"CUST-10001\",\n  \"loan_amount\": 25000000,\n  \"tenor_months\": 12,\n  \"destination_account\": \"1234567890\",\n  \"purpose\": \"WORKING_CAPITAL\",\n  \"channel_reference\": \"MOBILE-REF-001\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201 or 202\", function () {",
+              "  pm.expect([201, 202]).to.include(pm.response.code);",
+              "});",
+              "pm.test(\"Response is JSON\", function () { pm.response.to.be.json; });",
+              "pm.test(\"Success is true\", function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.application_id).to.be.a(\"string\");",
+              "  pm.collectionVariables.set(\"application_id\", body.data.application_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Loan Application Detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-002" }
+        ],
+        "url": "{{base_url}}/api/v1/loans/applications/{{application_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Response is JSON\", function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Loan Application List",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-003" }
+        ],
+        "url": "{{base_url}}/api/v1/loans/applications?page=1&size=20&status=SUBMITTED"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Pagination exists\", function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.pagination).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit Loan Approval",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "22222222-2222-4222-8222-222222222222" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-004" }
+        ],
+        "url": "{{base_url}}/api/v1/loans/applications/{{application_id}}/approval",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"APPROVED\",\n  \"approved_amount\": 25000000,\n  \"approved_tenor_months\": 12,\n  \"reason\": \"Credit assessment passed\",\n  \"approved_at\": \"2026-12-11T10:30:00+07:00\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Response is JSON\", function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit Loan Disbursement",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer dummy-service-token" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "33333333-3333-4333-8333-333333333333" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-005" }
+        ],
+        "url": "{{base_url}}/api/v1/core-banking/disbursements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"application_id\": \"{{application_id}}\",\n  \"principal_amount\": 25000000,\n  \"loan_period\": 12,\n  \"destination_account\": \"1234567890\",\n  \"external_reference\": \"{{application_id}}\",\n  \"requested_at\": \"2026-12-11T10:35:00+07:00\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201 or 202\", function () {",
+              "  pm.expect([201, 202]).to.include(pm.response.code);",
+              "});",
+              "pm.test(\"Transaction ID is returned\", function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.data.transaction_id).to.be.a(\"string\");",
+              "  pm.collectionVariables.set(\"transaction_id\", body.data.transaction_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Disbursement Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer dummy-service-token" },
+          { "key": "X-Trace-ID", "value": "TRACE-POSTMAN-006" }
+        ],
+        "url": "{{base_url}}/api/v1/core-banking/disbursements/{{transaction_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Response is JSON\", function () { pm.response.to.be.json; });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
